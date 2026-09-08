@@ -1,59 +1,45 @@
 --[[
 
- JSON Encoder and Parser for Lua 5.1
+    DESCRIPTION:
+      JSON Encoder and Parser for Lua 5.1
+      ++ MODIFIED BY COSMIC (cleaner naming conventions and minor linting) ++
 
- Copyright © 2007 Shaun Brown (http://www.chipmunkav.com).
- All Rights Reserved.
+      Notes:
+        1) Encodable Lua types: string, number, boolean, table, nil
+        2) Use json.Null() to insert a null value into a json object
+        3) All control chars are encoded to \uXXXX format eg "\021" encodes to "\u0015"
+        4) All json \uXXXX chars are decoded to chars (0-255 byte range only)
+        5) Json single line // and /* */ block comments are discarded during decoding
+        6) Numerically indexed Lua arrays are encoded to json Lists eg [1,2,3]
+        7) Lua dictionary tables are converted to json objects eg {"one":1,"two":2}
+        8) json nulls are decoded to Lua nil and treated by Lua in the normal way
 
- Permission is hereby granted, free of charge, to any person 
- obtaining a copy of this software to deal in the Software without 
- restriction, including without limitation the rights to use, 
- copy, modify, merge, publish, distribute, sublicense, and/or 
- sell copies of the Software, and to permit persons to whom the 
- Software is furnished to do so, subject to the following conditions:
+    ---------------------------------------------------------
+    MIT License
 
- The above copyright notice and this permission notice shall be 
- included in all copies or substantial portions of the Software.
- If you find this software useful please give www.chipmunkav.com a mention.
+    Copyright (c) 2007 Shaun Brown - All Rights Reserved.
 
- THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, 
- EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES 
- OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
- IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR 
- ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF 
- CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN 
- CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
 
-    MODIFIED BY COSMIC (cleaner naming conventions)
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
 
- Usage:
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+    ---------------------------------------------------------
 
- -- Lua script:
- local t = { 
-    ["name1"] = "value1",
-    ["name2"] = {1, false, true, 23.54, "a \021 string"},
-    name3 = json.Null() 
- }
+]]
 
- local json = json.Encode(t)
- print (json) 
- --> {"name1":"value1","name3":null,"name2":[1,false,true,23.54,"a \u0015 string"]}
-
- local t = json.Decode(json)
- print(t.name2[4])
- --> 23.54
-
- Notes:
- 1) Encodable Lua types: string, number, boolean, table, nil
- 2) Use json.Null() to insert a null value into a json object
- 3) All control chars are encoded to \uXXXX format eg "\021" encodes to "\u0015"
- 4) All json \uXXXX chars are decoded to chars (0-255 byte range only)
- 5) Json single line // and /* */ block comments are discarded during decoding
- 6) Numerically indexed Lua arrays are encoded to json Lists eg [1,2,3]
- 7) Lua dictionary tables are converted to json objects eg {"one":1,"two":2}
- 8) json nulls are decoded to Lua nil and treated by Lua in the normal way
-
---]]
 
 local string = string
 local math = math
@@ -67,9 +53,9 @@ local pairs = pairs
 local ipairs = ipairs
 local assert = assert
 
-json = {}
-
 local Null -- forward declare
+
+json = {}
 
 
 local stringBuilder = {
@@ -77,17 +63,17 @@ local stringBuilder = {
 }
 
 function stringBuilder:New()
-    local o = {}
-    setmetatable(o, self)
+    local obj = {}
+    setmetatable(obj, self)
 
     self.__index = self
-    o.buffer = {}
+    obj.buffer = {}
 
-    return o
+    return obj
 end
 
-function stringBuilder:Append(s)
-    self.buffer[#self.buffer+1] = s
+function stringBuilder:Append( value )
+    self.buffer[#self.buffer+1] = value
 end
 
 function stringBuilder:ToString()
@@ -108,41 +94,41 @@ local jsonWriter = {
 }
 
 function jsonWriter:New()
-    local o = {}
-    o.writer = stringBuilder:New()
+    local obj = {}
+    obj.writer = stringBuilder:New()
 
-    setmetatable(o, self)
+    setmetatable(obj, self)
     self.__index = self
 
-    return o
+    return obj
 end
 
-function jsonWriter:Append(s)
-    self.writer:Append(s)
+function jsonWriter:Append( value )
+    self.writer:Append(value)
 end
 
 function jsonWriter:ToString()
     return self.writer:ToString()
 end
 
-function jsonWriter:Write(o)
-    local t = type(o)
+function jsonWriter:Write( obj )
+    local t = type(obj)
     if t == "nil" then
         self:WriteNil()
     elseif t == "boolean" then
-        self:WriteString(o)
+        self:WriteString(obj)
     elseif t == "number" then
-        self:WriteString(o)
+        self:WriteString(obj)
     elseif t == "string" then
-        self:ParseString(o)
+        self:ParseString(obj)
     elseif t == "table" or t == "vector" then
-        self:WriteTable(o)
+        self:WriteTable(obj)
     elseif t == "function" then
-        self:WriteFunction(o)
+        self:WriteFunction(obj)
     elseif t == "thread" then
-        self:WriteError(o)
+        self:WriteError(obj)
     elseif t == "userdata" then
-        self:WriteError(o)
+        self:WriteError(obj)
     end
 end
 
@@ -150,13 +136,13 @@ function jsonWriter:WriteNil()
     self:Append("null")
 end
 
-function jsonWriter:WriteString(o)
+function jsonWriter:WriteString( o )
     self:Append(tostring(o))
 end
 
-function jsonWriter:ParseString(s)
+function jsonWriter:ParseString( s )
     self:Append('"')
-    self:Append( string.gsub(s, "[%z%c\\\"/]", function(n)
+    self:Append( string.gsub(s, "[%z%c\\\"/]", function( n )
         local c = self.backslashes[n]
         if c then return c end
 
@@ -166,11 +152,11 @@ function jsonWriter:ParseString(s)
     self:Append('"')
 end
 
-function jsonWriter:IsArray(t)
+function jsonWriter:IsArray( tbl )
     local count = 0
-    local isindex = function(k) 
-        if type(k) == "number" and k > 0 then
-            if math.floor(k) == k then
+    local isindex = function( key ) 
+        if ( type(key) == "number" and key > 0 ) then
+            if math.floor(key) == key then
                 return true
             end
         end
@@ -178,7 +164,7 @@ function jsonWriter:IsArray(t)
         return false
     end
 
-    for k,v in pairs(t) do
+    for k, v in pairs( tbl ) do
         if !isindex(k) then
             return false, '{', '}'
         else
@@ -189,20 +175,20 @@ function jsonWriter:IsArray(t)
     return true, '[', ']', count
 end
 
-function jsonWriter:WriteTable(t)
-    local ba, st, et, n = self:IsArray(t)
+function jsonWriter:WriteTable( tbl )
+    local ba, st, et, n = self:IsArray(tbl)
     self:Append(st)
 
     if ba then
         for i = 1, n do
-            self:Write(t[i])
+            self:Write(tbl[i])
             if i < n then
                 self:Append(',')
             end
         end
     else
         local first = true;
-        for k, v in pairs(t) do
+        for k, v in pairs( tbl ) do
             if !first then
                 self:Append(',')
             end
@@ -217,15 +203,15 @@ function jsonWriter:WriteTable(t)
     self:Append(et)
 end
 
-function jsonWriter:WriteError(o)
-    error( string.format("Encoding of %s unsupported", tostring(o)) )
+function jsonWriter:WriteError( obj )
+    error( string.format("Encoding of %s unsupported", tostring(obj)) )
 end
 
-function jsonWriter:WriteFunction(o)
-    if o == Null then 
+function jsonWriter:WriteFunction( obj )
+    if obj == Null then 
         self:WriteNil()
     else
-        self:WriteError(o)
+        self:WriteError(obj)
     end
 end
 
@@ -234,14 +220,14 @@ local stringReader = {
     i = 0
 }
 
-function stringReader:New(s)
-    local o = {}
+function stringReader:New( s )
+    local obj = {}
 
-    setmetatable(o, self)
+    setmetatable(obj, self)
     self.__index = self
-    o.s = s or o.s
+    obj.s = s or obj.s
 
-    return o
+    return obj
 end
 
 function stringReader:Peek()
@@ -331,8 +317,8 @@ function jsonReader:ReadNull()
     return nil
 end
 
-function jsonReader:TestReservedWord(t)
-    for i, v in ipairs(t) do
+function jsonReader:TestReservedWord( t )
+    for i, v in ipairs( t ) do
         if self:Next() ~= v then
             error( string.format("Error reading '%s': %s", table.concat(t), self:All()) )
         end
@@ -364,7 +350,7 @@ function jsonReader:ReadString()
 
         if ch == '\\' then
             ch = self:Next()
-            if self.escapes[ch] then
+            if ( self.escapes[ch] ) then
                 ch = self.escapes[ch]
             end
         end
@@ -373,7 +359,7 @@ function jsonReader:ReadString()
     end
 
     assert(self:Next() == '"')
-    local fromunicode = function(m)
+    local fromunicode = function( m )
         return string.char( tonumber(m, 16) )
     end
 
@@ -388,9 +374,7 @@ function jsonReader:ReadComment()
         self:ReadSingleLineComment()
     elseif second == '*' then
         self:ReadBlockComment()
-    else
-        error( string.format("Invalid comment: %s", self:All()) )
-    end
+    else error( string.format("Invalid comment: %s", self:All()) ) end
 end
 
 function jsonReader:ReadBlockComment()
@@ -513,9 +497,9 @@ function jsonReader:All()
     return self.reader:All()
 end
 
-function json.Encode(o)
+function json.Encode( obj )
     local writer = jsonWriter:New()
-    writer:Write(o)
+    writer:Write(obj)
 
     return writer:ToString()
 end

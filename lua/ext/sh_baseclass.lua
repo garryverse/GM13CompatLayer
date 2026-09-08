@@ -10,8 +10,8 @@
 --   In GMod 12 there is no preprocessor, so store the return value yourself. )
 --
 -- Baseclasses are added using baseclass.Set - this is done automatically
--- by hooking scripted_ents.Register, weapons.Register, and gamemode.Register
--- below, mirroring what the GMod 13 engine does natively.
+-- in gmod 13 but not yet properly implemented here.
+-- TODO: fix this bullshit
 --
 -- How order-independence works:
 --   Get always returns the SAME placeholder table for a given name, creating
@@ -32,8 +32,8 @@ module( "baseclass", package.seeall )
 local BaseClassTable = {}
 
 function Get( name )
-    if ( ENT )  then ENT.Base  = name end
-    if ( SWEP ) then SWEP.Base = name end
+    if ENT  then ENT.Base  = name end
+    if SWEP then SWEP.Base = name end
 
     BaseClassTable[name] = BaseClassTable[name] or {}
 
@@ -41,37 +41,13 @@ function Get( name )
 end
 
 function Set( name, tab )
-    if ( !BaseClassTable[name] ) then
+    if !BaseClassTable[name] then
         BaseClassTable[name] = tab
     else
         table.Merge( BaseClassTable[name], tab )
-        setmetatable( BaseClassTable[name], getmetatable( tab ) )
+        setmetatable( BaseClassTable[name], getmetatable(tab) )
     end
     BaseClassTable[name].ThisClass = name
 end
 
 _G.DEFINE_BASECLASS = baseclass.Get
-
---[[
--- Patch scripted_ents.Register so every entity class is automatically
--- registered as a base class when it is registered as an entity.
-local oldSENTRegister = scripted_ents.Register
-function scripted_ents.Register( tab, name, reload )
-    oldSENTRegister( tab, name, reload )
-    baseclass.Set( name, tab )
-end
-
--- Patch weapons.Register for the same reason.
-local oldSWEPRegister = weapons.Register
-function weapons.Register( tab, name )
-    oldSWEPRegister( tab, name )
-    baseclass.Set( name, tab )
-end
-
-if CLIENT then
-    local oldVGUIRegister = vgui.Register
-    vgui.Register = function( classname, tab, base )
-        oldVGUIRegister( classname, tab, base )
-        baseclass.Set( classname, tab )
-    end
-end ]]

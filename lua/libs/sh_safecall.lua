@@ -36,14 +36,11 @@ local function ShouldDoLog(str)
 end
 
 local function HandleError( err )
-    --if err == nil then err = "#EMPTY_ERROR" end
     err = tostring(err or "#EMPTY_ERROR")
     local traceback = debug.traceback("", 2) or "#EMPTY_TRACEBACK"
 
     local ErrorMsg = err .. "\n" .. traceback
-    --if table.HasValue( ErrorMemory, err ) then return end
-    --table.insert( ErrorMemory, err )
-    -- key lookups are faster than array lookups
+
     if ErrorMemory[err] then return end
     ErrorMemory[err] = true
 
@@ -61,26 +58,24 @@ local function HandleError( err )
         return ErrorMsg
     else
         if !ShouldDoLog(err) then return end
-        if IsValid( LocalPlayer() ) and LocalPlayer():IsAdmin() then
+        if ( IsValid( LocalPlayer() ) and LocalPlayer():IsAdmin() ) then
             ErrorNoHalt( err )
         else print( err ) end
 
-        print( debug.traceback() .. "\n" )
+        print(debug.traceback() .. "\n")
 
         return err
     end
 end
 
 function _G.SafeCall( func, ... )
-
     local argcache = {...}
 
     if #argcache == 0 then
-        return xpcall( func, HandleError )
+        return xpcall(func, HandleError)
     end
 
-    return xpcall( function()
+    return xpcall(function()
         return func( unpack(argcache) )
-    end, HandleError )
-
+    end, HandleError)
 end

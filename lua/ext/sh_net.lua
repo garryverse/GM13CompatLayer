@@ -1,7 +1,6 @@
--- net library shim for GMod 12
 -- Garry's Mod 13 net API transported through datastream.
 --
--- Wire format:
+-- Format:
 --   { id = <number> or name = <string>, bits = <number>, data = { {t=..., v=...}, ... } }
 --
 -- The actual values are carried in data. The bit count is metadata used by
@@ -41,7 +40,7 @@ local _nextID = 1
 -- Net helpers
 -- TODO: merge _isValidNWString, _isValidNWIdentifier & _checkWrite into one function
 local function _isValidNWString( name, fn )
-    if type(name) ~= "string" then
+    if ( type(name) ~= "string" ) then
         error("[net] " .. fn .. ": expected string name, got " .. type(name), 3)
     end
     if name == "" then
@@ -50,7 +49,7 @@ local function _isValidNWString( name, fn )
 end
 
 local function _isValidNWIdentifier( id, fn )
-    if type(id) ~= "number" then
+    if ( type(id) ~= "number" ) then
         error("[net] " .. fn .. ": expected string ID, got " .. type(id), 3)
     end
     if id == "" then
@@ -61,9 +60,7 @@ end
 function util.AddNetworkString( name )
     _isValidNWString(name, "AddNetworkString")
 
-    if !netStringPool:GetBool() then
-        return 0
-    end
+    if !netStringPool:GetBool() then return 0 end
 
     if _nameToID[name] then
         return _nameToID[name]
@@ -95,18 +92,18 @@ end
 -- Datastream Hooks
 if CLIENT then
     datastream.Hook( ADD_STRING, function( handler, id, encoded, decoded )
-        if !istable(decoded) then return end
-        if type(decoded.name) ~= "string" or type(decoded.id) ~= "number" then return end
+        if ( type(decoded) ~= "table" ) then return end
+        if ( type(decoded.name) ~= "string" or type(decoded.id) ~= "number" ) then return end
 
         _nameToID[decoded.name] = decoded.id
         _idToName[decoded.id] = decoded.name
     end )
 
     datastream.Hook( SYNC_STRINGS, function( handler, id, encoded, decoded )
-        if !istable(decoded) then return end
+        if ( type(decoded) ~= "table" ) then return end
 
         for name, nid in pairs( decoded ) do
-            if type(name) == "string" and type(nid) == "number" then
+            if ( type(name) == "string" and type(nid) == "number" ) then
                 _nameToID[name] = nid
                 _idToName[nid] = name
             end
@@ -182,11 +179,11 @@ local function _append( tag, value, bits )
 end
 
 local function _beginRead( payload )
-    if type(payload) ~= "table" then
+    if ( type(payload) ~= "table" ) then
         error("[net] invalid payload: expected table", 0)
     end
 
-    if type(payload.data) ~= "table" then
+    if ( type(payload.data) ~= "table" ) then
         error("[net] invalid payload: missing data table", 0)
     end
 
@@ -213,35 +210,29 @@ local function _makePayload()
 
     if netStringPool:GetBool() then
         payload.id = _msg.id
-    else
-        payload.name = _msg.name
-    end
+    else payload.name = _msg.name end
 
     return _msg.name, payload
 end
 
 local function _resolvePayload( payload )
-    if type(payload) ~= "table" then
-        return nil
-    end
+    if ( type(payload) ~= "table" ) then return nil end
 
-    if payload.id ~= nil then
+    if ( payload.id ~= nil ) then
         local name = _idToName[payload.id]
-        if type(name) == "string" then
+        if ( type(name) == "string" ) then
             return name
         end
 
-        ErrorNoHalt(
-            "[net] Received unknown net message ID " .. tostring(payload.id) .. "\n"
-        )
+        ErrorNoHalt( "[net] Received unknown net message ID " .. tostring(payload.id) .. "\n" )
         return nil
     end
 
-    if type(payload.name) == "string" then
+    if ( type(payload.name) == "string" ) then
         return payload.name
     end
 
-    ErrorNoHalt("[net] Received net payload without a message name or ID\n")
+    ErrorNoHalt( "[net] Received net payload without a message name or ID\n" )
     return nil
 end
 
@@ -249,7 +240,7 @@ local function _dispatchPayload( payload, ply )
     local name = _resolvePayload(payload)
     if !name then return end
 
-    local callback = net.Receivers[string.lower(name)]
+    local callback = net.Receivers[ string.lower(name) ]
     if !callback then return end
 
     local ok, err
@@ -259,9 +250,7 @@ local function _dispatchPayload( payload, ply )
     _endRead()
 
     if !ok then
-        ErrorNoHalt(
-            "[net] Error in receiver '" .. name .. "': " .. tostring(err) .. "\n"
-        )
+        ErrorNoHalt( "[net] Error in receiver '" .. name .. "': " .. tostring(err) .. "\n" )
     end
 end
 
@@ -277,7 +266,7 @@ local function _installTransportHooks()
         end )
 
         hook.Add( "AcceptStream", "net_handshake", function( pl, handler, id )
-            if handler == TRANSPORT or handler == ADD_STRING or handler == SYNC_STRINGS then
+            if ( handler == TRANSPORT or handler == ADD_STRING or handler == SYNC_STRINGS ) then
                 return true
             end
         end )
@@ -298,12 +287,10 @@ end
 function net.Start( name, unreliable )
     _isValidNWString(name, "Start")
 
-    if netStringPool:GetBool() then
+    if ( netStringPool:GetBool() ) then
         local id = _nameToID[name]
         if !id then
-            ErrorNoHalt(
-                "[net] Start: '" .. name .. "' was never passed to util.AddNetworkString\n"
-            )
+            ErrorNoHalt( "[net] Start: '" .. name .. "' was never passed to util.AddNetworkString\n" )
             _msg = nil
             return false
         end
@@ -330,7 +317,7 @@ end
 function net.Receive( name, callback )
     _isValidNWString(name, "Receive")
 
-    if type(callback) ~= "function" then
+    if ( type(callback) ~= "function" ) then
         error("[net] Receive: callback must be a function", 2)
     end
 
@@ -344,9 +331,7 @@ end
 
 -- Install server-side transport hooks even before the first receiver is added,
 -- so client messages cannot race registration of the first net.Receive call.
-if SERVER then
-    _installTransportHooks()
-end
+if SERVER then _installTransportHooks() end
 
 
 -- ---------------------------------------------------------------------------
@@ -354,43 +339,48 @@ end
 -- ---------------------------------------------------------------------------
 
 function net.WriteString( str )
-    if type(str) ~= "string" then
+    if ( type(str) ~= "string" ) then
         error("[net] WriteString: expected string, got " .. type(str), 2)
     end
+
     _append("s", str, (#str + 1) * 8)
 end
 
 function net.WriteFloat( value )
-    if type(value) ~= "number" then
+    if ( type(value) ~= "number" ) then
         error("[net] WriteFloat: expected number, got " .. type(value), 2)
     end
+
     _append("f", value, 32)
 end
 
 function net.WriteDouble( value )
-    if type(value) ~= "number" then
+    if ( type(value) ~= "number" ) then
         error("[net] WriteDouble: expected number, got " .. type(value), 2)
     end
+
     _append("d", value, 64)
 end
 
 function net.WriteInt( value, bitCount )
-    if type(value) ~= "number" then
+    if ( type(value) ~= "number" ) then
         error("[net] WriteInt: expected number, got " .. type(value), 2)
     end
-    if type(bitCount) ~= "number" then
+    if ( type(bitCount) ~= "number" ) then
         error("[net] WriteInt: bit count must be a number", 2)
     end
+
     _append("i", value, bitCount)
 end
 
 function net.WriteUInt( value, bitCount )
-    if type(value) ~= "number" then
+    if ( type(value) ~= "number" ) then
         error("[net] WriteUInt: expected number, got " .. type(value), 2)
     end
-    if type(bitCount) ~= "number" then
+    if ( type(bitCount) ~= "number" ) then
         error("[net] WriteUInt: bit count must be a number", 2)
     end
+
     _append("u", value, bitCount)
 end
 
@@ -400,30 +390,25 @@ end
 net.WriteBool = net.WriteBit -- this is basically the same thing
 
 function net.WriteAngle( ang )
-    if !ang then
-        error("[net] WriteAngle: expected Angle", 2)
-    end
+    if !ang then error("[net] WriteAngle: expected Angle", 2) end
+
     _append("a", Angle(ang.p, ang.y, ang.r), 96)
 end
 
 function net.WriteVector( vect )
-    if !vect then
-        error("[net] WriteVector: expected Vector", 2)
-    end
+    if !vect then error("[net] WriteVector: expected Vector", 2) end
+
     _append("v", Vector(vect.x, vect.y, vect.z), 96)
 end
 
 function net.WriteNormal( vect )
-    if !vect then
-        error("[net] WriteNormal: expected Vector", 2)
-    end
+    if !vect then error("[net] WriteNormal: expected Vector", 2) end
+
     _append("n", Vector(vect.x, vect.y, vect.z), 96)
 end
 
 function net.WriteMatrix( mtrx )
-    if !mtrx then
-        error("[net] WriteMatrix: expected VMatrix", 2)
-    end
+    if !mtrx then error("[net] WriteMatrix: expected VMatrix", 2) end
 
     local data
 
@@ -440,9 +425,7 @@ function net.WriteMatrix( mtrx )
 end
 
 function net.WriteColor( col, hasAlpha )
-    if !col then
-        error("[net] WriteColor: expected Color", 2)
-    end
+    if !col then error("[net] WriteColor: expected Color", 2) end
 
     hasAlpha = hasAlpha == nil and true or hasAlpha
 
@@ -456,22 +439,24 @@ end
 
 function net.WriteEntity( ent )
     local index = 0
-    if ent and IsValid(ent) then
+    if ( ent and IsValid(ent) ) then
         index = ent:EntIndex()
     end
+
     _append("e", index, 16)
 end
 
 function net.WritePlayer( ply )
     local index = 0
-    if ply and IsValid(ply) then
+    if ( ply and IsValid(ply) ) then
         index = ply:EntIndex()
     end
+
     _append("p", index, 16)
 end
 
 function net.WriteTable( tbl, seq )
-    if type(tbl) ~= "table" then
+    if ( type(tbl) ~= "table" ) then
         error("[net] WriteTable: expected table, got " .. type(tbl), 2)
     end
 
@@ -480,7 +465,7 @@ function net.WriteTable( tbl, seq )
 end
 
 function net.WriteData( data, length )
-    if type(data) ~= "string" then
+    if ( type(data) ~= "string" ) then
         error("[net] WriteData: expected string, got " .. type(data), 2)
     end
 
@@ -512,18 +497,15 @@ net.WriteVars = {
 function net.WriteType( value )
     local typeID = nil
 
-    if ( IsColor( value ) ) then
+    if ( IsColor(value) ) then
         typeID = TYPE_COLOR
-    else
-        typeID = TypeID( value )
-    end
+    else typeID = TypeID(value) end
 
-    local wv = net.WriteVars[ typeID ]
+    local wv = net.WriteVars[typeID]
     if ( wv ) then return wv( typeID, value ) else
-        error( "[net] WriteType: Couldn't write " .. type( value ) .. " (type " .. typeID .. ")" )
+        error( "[net] WriteType: Couldn't write " .. type(value) .. " (type " .. typeID .. ")" )
         return _append("nil", false, 0)
     end
-
 end
 
 
@@ -534,18 +516,21 @@ end
 function net.ReadBool()
     local e = _read("ReadBool")
     _readBits = _readBits + 1
+
     return e.v == 1 or e.v == true
 end
 
 function net.ReadBit()
     local e = _read("ReadBit")
     _readBits = _readBits + 1
+
     return e.v
 end
 
 function net.ReadFloat()
     local e = _read("ReadFloat")
     _readBits = _readBits + 32
+
     return e.v
 end
 
@@ -558,36 +543,42 @@ end
 function net.ReadInt( bitCount )
     local e = _read("ReadInt")
     _readBits = _readBits + (tonumber(bitCount) or 0)
+
     return e.v
 end
 
 function net.ReadUInt( bitCount )
     local e = _read("ReadUInt")
     _readBits = _readBits + (tonumber(bitCount) or 0)
+
     return e.v
 end
 
 function net.ReadUInt64()
     local e = _read("ReadUInt64")
     _readBits = _readBits + 64
+
     return e.v
 end
 
 function net.ReadAngle()
     local e = _read("ReadAngle")
     _readBits = _readBits + 96
+
     return e.v
 end
 
 function net.ReadVector()
     local e = _read("ReadVector")
     _readBits = _readBits + 96
+
     return e.v
 end
 
 function net.ReadNormal()
     local e = _read("ReadNormal")
     _readBits = _readBits + 96
+
     return e.v
 end
 
@@ -595,7 +586,7 @@ function net.ReadMatrix()
     local e = _read("ReadMatrix")
     local data = e.v
 
-    if type(data) ~= "table" then
+    if ( type(data) ~= "table" ) then
         ErrorNoHalt("[net] ReadMatrix: invalid matrix payload\n")
         return Matrix()
     end
@@ -619,7 +610,6 @@ end
 
 function net.ReadEntity()
     local e = _read("ReadEntity")
-
     _readBits = _readBits + 16
 
     return Entity(tonumber(e.v) or 0)
@@ -627,7 +617,6 @@ end
 
 function net.ReadPlayer()
     local e = _read("ReadPlayer")
-
     _readBits = _readBits + 16
 
     return Entity(tonumber(e.v) or 0)
@@ -660,7 +649,7 @@ function net.ReadString()
     local e = _read("ReadString")
     local value = e.v
 
-    if type(value) ~= "string" then
+    if ( type(value) ~= "string" ) then
         error("[net] ReadString: message entry was not a string", 2)
     end
 
@@ -687,9 +676,9 @@ function net.ReadType( typeID )
     local typeID = typeID or entry.t
 
     local rv = net.ReadVars[typeID]
-    if ( rv ) then return rv() else
-        error( "[net] ReadType: Couldn't read type " .. typeID )
-    end
+    if rv then
+        return rv()
+    else error( "[net] ReadType: Couldn't read type " .. typeID ) end
 
     return entry.v
 end
@@ -697,13 +686,13 @@ end
 
 -- Size queries
 function net.BytesWritten()
-    if !_msg then return 0, 0 end
+    if ( !_msg ) then return 0, 0 end
     return math.ceil(_msg.bits / 8), _msg.bits
 end
 
 function net.BytesLeft()
     local bitsLeft = _totalBits - _readBits
-    if bitsLeft < 0 then bitsLeft = 0 end
+    if ( bitsLeft < 0 ) then bitsLeft = 0 end
     return math.ceil(bitsLeft / 8), bitsLeft
 end
 
@@ -729,8 +718,8 @@ if SERVER then
         local filter = RecipientFilter()
         filter:AddAllPlayers()
 
-        if type(ply) == "table" then
-            for _, p in ipairs(ply) do
+        if ( type(ply) == "table" ) then
+            for _, p in ipairs( ply ) do
                 filter:RemovePlayer(p)
             end
         else

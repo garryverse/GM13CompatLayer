@@ -1,3 +1,4 @@
+if !CLIENT then return end
 local render = render
 local IMAT = FindMetaTable("IMaterial")
 
@@ -14,6 +15,6 @@ IMAT.SetString = IMAT.SetMaterialString
 IMAT.SetTexture = IMAT.SetMaterialTexture
 IMAT.SetVector = IMAT.SetMaterialVector
 
-function render.MaterialOverride(mat)
-    SetMaterialOverride(mat)
-end
+render.MaterialOverride = SetMaterialOverride
+render.ModelMaterialOverride = SetMaterialOverride
+render.BrushMaterialOverride = SetMaterialOverride

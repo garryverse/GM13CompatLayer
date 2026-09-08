@@ -1,83 +1,82 @@
 -- borrowed from gmod tower
 module( "DirLoader", package.seeall )
 
-DEBUG = true
+-- TODO: the Include function is kinda redundant. it can be replaced with _G.IncludeClientFile
 
-local function ValidName( name )
-    return name ~= "." and name ~= ".." and name ~= ".svn"
-end
+-- please ensure the files actually exist before using these functions.
+-- i didn't want to check for actual existance of files
+-- because it would add significant bloat to the code with multiple for loops.
+function Include( File )
+    local filename = string.match(File, "[^/\\]+$")  -- extract file name from path
+    assert( filename, "Include() expected a file path, got: " .. tostring(File) )
 
-function Include( File, name )
+    local Suffix = string.sub(filename, 0, 3)  -- strips down to the file prefix (eg. cl_init becomes cl_)
 
-    local filename = File
-    if name then filename = name end
+    local Realm = "server"
 
-    local Suffix = string.sub( filename, 0, 3 )
-    local Type = "server"
-
-    if Suffix == "cl_" then
+    if ( Suffix == "cl_" ) then
         if SERVER then
-            AddCSLuaFile( File )
+            AddCSLuaFile(File)
         else
-            include( File )
+            include(File)
         end
 
-        Type = "client"
-    elseif Suffix == "sh_" or File == "shared.lua" then
+        Realm = "client"
+    elseif ( Suffix == "sh_" or File == "shared.lua" ) then
 
         if SERVER then
-            AddCSLuaFile( File )
+            AddCSLuaFile(File)
         end
 
-        include( File )
+        include(File)
 
-        Type = "shared"
-    elseif SERVER then
-        include( File )
+        Realm = "shared"
+    elseif ( SERVER ) then
+        include(File)
     end
 
-    if DEBUG then
-        Msg("\t " .. File .. " \t type: " .. Type .. "\n")
-    end
-
+    Msg( "\t " .. File .. " \t realm: " .. Realm .. "\n" )
 end
 
-function SelectiveInclude( dir, name )
-    local File = dir .. name
-    Include( File, name )
-end
+function LoadFolder( folder, order )
+    local dir = folder .. "/"
+    local files = file.FindInLua( dir .. "*" )
 
-function LoadFolder( dir, order )
+    if !files then return end
 
-    local LoadDir = dir .. "/"
-    local FileList = file.FindInLua( LoadDir .. "*" )
-
-    if !FileList then return end
-
-    if DEBUG then
-        Msg("Loading " .. LoadDir .. " (" .. #FileList .. ")\n")
-    end
+    Msg("Loading " .. dir .. " (" .. #files .. ")\n")
 
     local loaded = {}
 
+    -- first load anything explicitly defined in the order table.
     if order then
-        for _, name in ipairs(order) do
-            SelectiveInclude(LoadDir, name)
+        for _, name in ipairs( order ) do
+            Include(dir .. name)
             loaded[name] = true
         end
     end
 
-    for _, name in pairs(FileList) do
-        if ValidName(name) and !loaded[name] then
-            SelectiveInclude(LoadDir, name)
+    -- after loading everything from the order table,
+    -- load everything else and make sure to avoid what's been already loaded.
+    for _, name in pairs( files ) do
+        if ( name ~= "." and name ~= ".." and name ~= ".svn" ) and !loaded[name] then
+            Include(dir .. name)
         end
     end
-
 end
+
 
 local function LoadModules()
     LoadFolder("libs")
-    LoadFolder( "ext", {"sh_misc.lua", "sh_typecheck.lua"} )
+    LoadFolder( "ext", {  -- these need priority because other things strictly depend on them! DO NOT REMOVE!!
+        "sh_color.lua",
+        "sh_core.lua",
+        "sh_typecheck.lua",
+        "sh_stool.lua",
+        "sh_net.lua",
+        "sh_entity.lua",
+        "sh_misc.lua"
+    } )
 end
 
 LoadModules()

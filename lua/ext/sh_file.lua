@@ -50,17 +50,25 @@ local SEARCH_PATHS = {
     EXECUTABLE_PATH = { "EXECUTABLE_PATH", true, "bin/" }
 }
 
-local function resolvePath(path, searchPath)
+-- "Wait a minute... who are you?" - Kazoo Kid
+local function isLuaPath( kind )
+    return kind == "LUA"
+        or kind == "LCL"
+        or kind == "LSV"
+        or kind == "LUAMENU"
+end
+
+local function _resolvePath( searchPath )
     if searchPath == nil then
-        return "DATA", false, path
+        return "DATA", false, ""
     end
 
-    if type(searchPath) == "boolean" then
-        return nil, searchPath, path
+    if ( type(searchPath) == "boolean" ) then
+        return nil, searchPath, ""
     end
 
-    if type(searchPath) != "string" then
-        return nil, nil, nil
+    if ( type(searchPath) ~= "string" ) then
+        return nil, nil, ""
     end
 
     local key = upper(searchPath)
@@ -70,11 +78,10 @@ local function resolvePath(path, searchPath)
         return resolved[1], resolved[2], resolved[3]
     end
 
-    return key, true, path
+    return key, true, ""
 end
 
--- Helper functions
-local function joinPrefix(prefix, path)
+local function _joinPrefix( prefix, path )
     if !prefix or prefix == "" then
         return path
     end
@@ -86,14 +93,14 @@ local function joinPrefix(prefix, path)
     return prefix .. path
 end
 
-local function translate(name, path)
-    local kind, base, prefix = resolvePath(path)
-
-    if !kind and type(path) == "boolean" then
-        return nil, base, name
-    end
+local function translate( name, path )
+    local kind, base, prefix = _resolvePath(path)
 
     if !kind then
+        if ( type(path) == "boolean" ) then
+            return nil, base, name
+        end
+
         return nil, nil, nil
     end
 
@@ -101,48 +108,37 @@ local function translate(name, path)
         return kind, nil, nil
     end
 
-    return kind, base, joinPrefix(prefix, name)
+    return kind, base, _joinPrefix(prefix, name)
 end
 
-local function isLuaPath(kind)
-    return kind == "LUA"
-        or kind == "LCL"
-        or kind == "LSV"
-        or kind == "LUAMENU"
-end
-
-
-local function readLua(filepath)
-    -- The physical GMod 12 lua/ directory can be reached with the old
-    -- base-folder flag.
+-- Helpers
+local function _readLua( filepath )
     local value = oldRead("lua/" .. filepath, true)
 
     if value ~= nil then
         return value
     end
 
-    -- Compatibility fallback for old code which happened to use a root-
-    -- relative path.
+    -- Compatibility fallback for old code which happened to use a root relative path.
     return oldRead(filepath, true)
 end
 
-local function findLua(pattern)
+local function _findLua( pattern )
     local files = oldFindInLua(pattern)
 
     if !files then
         return {}, {}
     end
 
-    -- FindInLua only supplies filenames. It gives us no reliable directory
-    -- enumeration API for every Lua search root, so we intentionally do not
+    -- FindInLua only supplies filenames. It gives no reliable directory
+    -- enumeration API for every Lua search root, so this intentionally doesn't
     -- manufacture directory entries.
     return files, {}
 end
 
-
 -- Sorting
-local function sortNames(list, descending)
-    sort(list, function(a, b)
+local function _sortNames( list, descending )
+    sort(list, function( a, b )
         if descending then
             return a > b
         end
@@ -151,8 +147,8 @@ local function sortNames(list, descending)
     end)
 end
 
-local function sortByNumber(list, valueFunction, descending)
-    sort(list, function(a, b)
+local function _sortByNumber( list, valueFunction, descending )
+    sort(list, function( a, b )
         local av = valueFunction(a) or 0
         local bv = valueFunction(b) or 0
 
@@ -168,25 +164,25 @@ local function sortByNumber(list, valueFunction, descending)
     end)
 end
 
-local function applySorting(files, dirs, pattern, searchPath, sorting)
+local function _applySorting( files, dirs, pattern, searchPath, sorting )
     sorting = sorting or "nameasc"
 
     if sorting == "nameasc" then
-        sortNames(files, false)
-        sortNames(dirs, false)
+        _sortNames(files, false)
+        _sortNames(dirs, false)
         return
     end
 
     if sorting == "namedesc" then
-        sortNames(files, true)
-        sortNames(dirs, true)
+        _sortNames(files, true)
+        _sortNames(dirs, true)
         return
     end
 
-    if sorting == "sizeasc" or sorting == "sizedesc" then
+    if ( sorting == "sizeasc" or sorting == "sizedesc" ) then
         local descending = sorting == "sizedesc"
 
-        sortByNumber(files, function(name)
+        _sortByNumber(files, function( name )
             local slash = 0
 
             for i = #pattern, 1, -1 do
@@ -204,14 +200,14 @@ local function applySorting(files, dirs, pattern, searchPath, sorting)
             )
         end, descending)
 
-        sortNames(dirs, descending)
+        _sortNames(dirs, descending)
         return
     end
 
-    if sorting == "dateasc" or sorting == "datedesc" then
+    if ( sorting == "dateasc" or sorting == "datedesc" ) then
         local descending = sorting == "datedesc"
 
-        sortByNumber(files, function(name)
+        _sortByNumber(files, function( name )
             local slash = 0
 
             for i = #pattern, 1, -1 do
@@ -229,22 +225,23 @@ local function applySorting(files, dirs, pattern, searchPath, sorting)
             )
         end, descending)
 
-        sortNames(dirs, descending)
+        _sortNames(dirs, descending)
         return
     end
 
-    sortNames(files, false)
-    sortNames(dirs, false)
+    _sortNames(files, false)
+    _sortNames(dirs, false)
 end
--- helpers ended, begin files
 
+
+-- File lib patches
 function file.ExistsInLua( filepath )
     if !filepath or filepath == "" then
         return false
     end
 
-    local name    = string.GetFileFromFilename( filepath )
-    local results = file.FindInLua( filepath )
+    local name    = string.GetFileFromFilename(filepath)
+    local results = file.FindInLua(filepath)
 
     if !results then return false end
 
@@ -257,13 +254,13 @@ function file.ExistsInLua( filepath )
     return false
 end
 
-function file.Exists(name, path)
-    if path == nil then
-        return oldExists(name, false)
+function file.Exists( name, path )
+    if ( type(path) == "boolean" ) then
+        return oldExists(name, path)
     end
 
-    if type(path) == "boolean" then
-        return oldExists(name, path)
+    if path == nil then
+        return oldExists(name, false)
     end
 
     local kind, base, translated = translate(name, path)
@@ -272,34 +269,40 @@ function file.Exists(name, path)
         return file.ExistsInLua(name)
     end
 
+    -- models inside vpks or mounted games do not show up when checking garrysmod/models/
+    -- TODO: apply similar fixes across all file types
+    if ( kind == "GAME" and string.GetExtensionFromFilename(name) == "mdl" ) then
+        return util.IsValidModel(name)
+    end
+
     return oldExists(translated, base)
 end
 
-function file.Read(name, path)
-    if path == nil then
-        return oldRead(name, false)
+function file.Read( name, path )
+    if ( type(path) == "boolean" ) then
+        return oldRead(name, path)
     end
 
-    if type(path) == "boolean" then
-        return oldRead(name, path)
+    if path == nil then
+        return oldRead(name, false)
     end
 
     local kind, base, translated = translate(name, path)
 
     if isLuaPath(kind) then
-        return readLua(name)
+        return _readLua(name)
     end
 
     return oldRead(translated, base)
 end
 
-function file.IsDir(name, path)
-    if path == nil then
-        return oldIsDir(name, false)
+function file.IsDir( name, path )
+    if ( type(path) == "boolean" ) then
+        return oldIsDir(name, path)
     end
 
-    if type(path) == "boolean" then
-        return oldIsDir(name, path)
+    if path == nil then
+        return oldIsDir(name, false)
     end
 
     local kind, base, translated = translate(name, path)
@@ -312,13 +315,13 @@ function file.IsDir(name, path)
     return oldIsDir(translated, base)
 end
 
-function file.Size(name, path)
-    if path == nil then
-        return oldSize(name, false)
+function file.Size( name, path )
+    if ( type(path) == "boolean" ) then
+        return oldSize(name, path)
     end
 
-    if type(path) == "boolean" then
-        return oldSize(name, path)
+    if path == nil then
+        return oldSize(name, false)
     end
 
     local kind, base, translated = translate(name, path)
@@ -331,13 +334,13 @@ function file.Size(name, path)
     return oldSize(translated, base)
 end
 
-function file.Time(name, path)
-    if path == nil then
-        return oldTime(name, false)
+function file.Time( name, path )
+    if ( type(path) == "boolean" ) then
+        return oldTime(name, path)
     end
 
-    if type(path) == "boolean" then
-        return oldTime(name, path)
+    if path == nil then
+        return oldTime(name, false)
     end
 
     local kind, base, translated = translate(name, path)
@@ -349,8 +352,8 @@ function file.Time(name, path)
     return oldTime(translated, base)
 end
 
-function file.Find(pattern, path, sorting)
-    if type(path) == "boolean" then
+function file.Find( pattern, path, sorting )
+    if ( type(path) == "boolean" ) then
         return oldFind(pattern, path)
     end
 
@@ -361,9 +364,9 @@ function file.Find(pattern, path, sorting)
     local kind, base, translated = translate(pattern, path)
 
     if isLuaPath(kind) then
-        local files, dirs = findLua(pattern)
+        local files, dirs = _findLua(pattern)
 
-        applySorting(
+        _applySorting(
             files,
             dirs,
             pattern,
@@ -374,7 +377,13 @@ function file.Find(pattern, path, sorting)
         return files, dirs
     end
 
-    local mixed = oldFind(translated, base) or {}
+    -- models inside vpks or mounted games do not show up when checking garrysmod/models/
+    -- TODO: apply similar fixes across all file types
+    if ( kind == "GAME" and string.GetExtensionFromFilename(pattern) == "mdl" ) then
+        return util.IsValidModel(pattern)
+    end
+
+    local mixed = oldFind(translated, base)
 
     local files = {}
     local dirs  = {}
@@ -388,10 +397,9 @@ function file.Find(pattern, path, sorting)
         end
     end
 
-    local directory =
-        slash > 0 and sub(translated, 1, slash) or ""
+    local directory = slash > 0 and sub(translated, 1, slash) or ""
 
-    for _, name in ipairs(mixed) do
+    for _, name in ipairs( mixed ) do
         if oldIsDir(directory .. name, base) then
             dirs[#dirs + 1] = name
         else
@@ -399,7 +407,7 @@ function file.Find(pattern, path, sorting)
         end
     end
 
-    applySorting(
+    _applySorting(
         files,
         dirs,
         pattern,
@@ -411,9 +419,8 @@ function file.Find(pattern, path, sorting)
 end
 
 -- gmod 12-only API, but extended to accept string search paths.
-function file.FindDir(pattern, path)
-
-    if type(path) == "boolean" then
+function file.FindDir( pattern, path )
+    if ( type(path) == "boolean" ) then
         return oldFindDir(pattern, path)
     end
 
@@ -427,7 +434,7 @@ function file.FindDir(pattern, path)
         return {}
     end
 
-    local mixed = oldFind(translated, base) or {}
+    local mixed = oldFind(translated, base)
 
     local slash = 0
 
@@ -438,18 +445,17 @@ function file.FindDir(pattern, path)
         end
     end
 
-    local directory =
-        slash > 0 and sub(translated, 1, slash) or ""
+    local directory = slash > 0 and sub(translated, 1, slash) or ""
 
     local dirs = {}
 
-    for _, name in ipairs(mixed) do
+    for _, name in ipairs( mixed ) do
         if oldIsDir(directory .. name, base) then
             dirs[#dirs + 1] = name
         end
     end
 
-    sortNames(dirs, false)
+    _sortNames(dirs, false)
 
     return dirs
 end

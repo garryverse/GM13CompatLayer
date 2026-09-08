@@ -1,4 +1,3 @@
-isentity = IsEntity
 function isnumber(num)     return type(num) == "number"    end
 function isbool(bool)      return type(bool) == "boolean"  end
 function isstring(str)     return type(str) == "string"    end
@@ -8,8 +7,10 @@ function isangle(ang)      return type(ang) == "Angle"     end
 function isfunction(func)  return type(func) == "function" end
 function ispanel(pnl)      return type(pnl) == "Panel"     end
 function isphysobj(obj)    return IsPhysicsObject(obj)     end
-function ismatrix(pill)
-    local neo, vec = pcall(function()
+isentity = IsEntity
+
+function ismatrix( pill )
+    local neo, vec = pcall(function ()
         return pill:GetTranslation()
     end)
 
@@ -39,7 +40,21 @@ function IsValidMaterial( strName )
     return !basetex:IsError()
 end
 
+function isArray( tbl )
+    local max = 0
 
+    for keys in pairs( tbl ) do
+        if ( type(keys) ~= "number" or keys < 1 or keys % 1 ~= 0 ) then
+            return false
+        end
+
+        if keys > max then
+            max = keys
+        end
+    end
+
+    return true, max
+end
 
 -- gotta catch em all!
 --  not all of https://wiki.facepunch.com/gmod/Enums/TYPE is implemented!
@@ -153,6 +168,7 @@ function type( value )  -- returns a type name
     return native
 end
 
-function TypeID( value ) -- returns a numerical ID mapped to a particular type
+-- returns a numerical ID mapped to a particular type
+function TypeID( value )
     return typeMap[type(value)] or TYPE_INVALID
 end

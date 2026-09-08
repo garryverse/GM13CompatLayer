@@ -1,71 +1,54 @@
 --[[
 
-DESCRIPTION
+    DESCRIPTION:
+      This library implements bitwise operations entirely in Lua.
+      This module is typically intended if for some reasons you don't want
+      to or cannot install a popular C based bit library like BitOp 'bit'
+      (which comes pre-installed with LuaJIT) or 'bit32' (which comes
+      pre-installed with Lua 5.2) but want a similar interface.
 
-  This library implements bitwise operations entirely in Lua.
-  This module is typically intended if for some reasons you don't want
-  to or cannot  install a popular C based bit library like BitOp 'bit' [1]
-  (which comes pre-installed with LuaJIT) or 'bit32' (which comes
-  pre-installed with Lua 5.2) but want a similar interface.
-  
-  This modules represents bit arrays as non-negative Lua numbers. [1]
-  It can represent 32-bit bit arrays when Lua is compiled
-  with lua_Number as double-precision IEEE 754 floating point.
+      This modules represents bit arrays as non-negative Lua numbers.
+      It can represent 32-bit bit arrays when Lua is compiled
+      with lua_Number as double-precision IEEE 754 floating point.
 
-  The module is nearly the most efficient it can be but may be a few times
-  slower than the C based bit libraries and is orders or magnitude
-  slower than LuaJIT bit operations, which compile to native code.  Therefore,
-  this library is inferior in performane to the other modules.
+      The module is nearly the most efficient it can be but may be a few times
+      slower than the C based bit libraries and is orders of magnitude slower
+      than LuaJIT bit operations, which compile to native code.
+      Therefore, this library is inferior in performane to the other modules.
 
-  The `xor` function in this module is based partly on Roberto Ierusalimschy's
-  post in http://lua-users.org/lists/lua-l/2002-09/msg00134.html .
+      The `xor` function in this module is based partly on Roberto Ierusalimschy's
+      post in http://lua-users.org/lists/lua-l/2002-09/msg00134.html.
 
-STATUS
+    REFERENCES:
+      [1] http://lua-users.org/wiki/FloatingPoint
+      [2] http://www.lua.org/manual/5.2/
+      [3] http://bitop.luajit.org/
 
-  WARNING: Not all corner cases have been tested and documented.
-  Some attempt was made to make these similar to the Lua 5.2 [2]
-  and LuaJit BitOp [3] libraries, but this is not fully tested and there
-  are currently some differences.  Addressing these differences may
-  be improved in the future but it is not yet fully determined how to
-  resolve these differences.
-  
-  The BIT.bit32 library passes the Lua 5.2 test suite (bitwise.lua)
-  http://www.lua.org/tests/5.2/ .  The BIT.bit library passes the LuaBitOp
-  test suite (bittest.lua).  However, these have not been tested on
-  platforms with Lua compiled with 32-bit integer numbers.
+    ---------------------------------------------------------
+    MIT License
 
-REFERENCES
+    Copyright (c) 2008-2011 David Manura
 
-  [1] http://lua-users.org/wiki/FloatingPoint
-  [2] http://www.lua.org/manual/5.2/
-  [3] http://bitop.luajit.org/
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
 
-LICENSE
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
 
-  (c) 2008-2011 David Manura.  Licensed under the same terms as Lua (MIT).
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+    ---------------------------------------------------------
 
-  Permission is hereby granted, free of charge, to any person obtaining a copy
-  of this software and associated documentation files (the "Software"), to deal
-  in the Software without restriction, including without limitation the rights
-  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-  copies of the Software, and to permit persons to whom the Software is
-  furnished to do so, subject to the following conditions:
-
-  The above copyright notice and this permission notice shall be included in
-  all copies or substantial portions of the Software.
-
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
-  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-  THE SOFTWARE.
-  (end license)
-
---]]
-
-bit = {}
+]]
 
 
 local floor = math.floor
@@ -73,11 +56,14 @@ local floor = math.floor
 local MOD = 2^32
 local MODM = MOD-1
 
-local function memoize(f)
+bit = {}
+
+
+local function memoize( f )
     local mt = {}
     local t = setmetatable({}, mt)
 
-    function mt:__index(k)
+    function mt:__index( k )
         local v = f(k); t[k] = v
         return v
     end
@@ -85,11 +71,11 @@ local function memoize(f)
     return t
 end
 
-local function make_bitop_uncached(t, m)
-    local function bitop(a, b)
+local function make_bitop_uncached( t, m )
+    local function bitop( a, b )
         local res,p = 0,1
 
-        while a ~= 0 and b ~= 0 do
+        while ( a ~= 0 and b ~= 0 ) do
             local am, bm = a%m, b%m
             res = res + t[am][bm]*p
             a = (a - am) / m
@@ -107,8 +93,8 @@ end
 
 local function make_bitop(t)
     local op1 = make_bitop_uncached(t,2^1)
-    local op2 = memoize( function(a)
-        return memoize(function(b)
+    local op2 = memoize( function( a )
+        return memoize(function( b )
             return op1(a, b)
         end)
     end )
@@ -118,7 +104,7 @@ end
 
 local b_bxor = make_bitop( {[0]={[0]=0,[1]=1},[1]={[0]=1,[1]=0}, n=4} )
 local function b_bnot(a) return MODM - a end
-local function b_band(a, b) return ((a+b) - b_bxor(a,b))/2 end
+local function b_band(a, b) return ( (a + b) - b_bxor(a, b) ) / 2 end
 local function b_bor(a, b) return MODM - b_band(MODM - a, MODM - b) end
 
 local b_lshift, b_rshift -- forward declare
@@ -166,7 +152,7 @@ end
 
 function bit.tobit(x)
     x = x % MOD
-    if x >= 0x80000000 then x = x - MOD end
+    if ( x >= 0x80000000 ) then x = x - MOD end
 
     return x
 end
@@ -176,7 +162,7 @@ function bit.tohex( x, n )
     n = n or 8
     local up
 
-    if n <= 0 then
+    if ( n <= 0 ) then
         if n == 0 then return '' end
         up = true
         n = -n
@@ -233,8 +219,8 @@ function bit.arshift( x, n )
     x = x % MOD
     n = n % 32
 
-    local z = b_rshift(x, n)
-    if x >= 0x80000000 then z = z + b_lshift( 2^n-1, 32-n ) end
+    local z = rshift(x, n)
+    if ( x >= 0x80000000 ) then z = z + b_lshift( 2^n-1, 32-n ) end
 
     return bit_tobit(z)
 end

@@ -1,13 +1,6 @@
---------------------------------------------------------------------------------------------------------------------------
--- MODIFIED BY COSMIC
---------------------------------------------------------------------------------------------------------------------------
 --[[
-  VERSION: 12 (2022-02-23)
-  AUTHOR:  Egor Skriptunoff
-   LICENSE: MIT
-   URL:     https://github.com/Egor-Skriptunoff/pure_lua_SHA
 
-   DESCRIPTION:
+    DESCRIPTION:
       This module contains functions to calculate SHA digest:
          MD5, SHA-1,
          SHA-224, SHA-256, SHA-512/224, SHA-512/256, SHA-384, SHA-512,
@@ -17,39 +10,39 @@
          BLAKE3, BLAKE3_KDF
       Written in pure Lua.
       Main feature of this module: it was heavily optimized for speed.
+      https://github.com/Egor-Skriptunoff/pure_lua_SHA
 
-   USAGE:
-      Input data should be provided as a binary string: either as a whole string or as a sequence of substrings (chunk-by-chunk loading, total length < 9*10^15 bytes).
-      Result (SHA digest) is returned in hexadecimal representation as a string of lowercase hex digits.
-      Simplest usage example:
-         local your_hash = util.sha256("your string")
-]]
---[[
-   MIT License
+      ++ MODIFIED BY COSMIC (library remapped to util instead of sha and removed unnecessary duplicate implementations) ++
 
-   Copyright (c) 2018-2022  Egor Skriptunoff
+    ---------------------------------------------------------
+    MIT License
 
-   Permission is hereby granted, free of charge, to any person obtaining a copy
-   of this software and associated documentation files (the "Software"), to deal
-   in the Software without restriction, including without limitation the rights
-   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-   copies of the Software, and to permit persons to whom the Software is
-   furnished to do so, subject to the following conditions:
+    Copyright (c) 2018-2022 Egor Skriptunoff
 
-   The above copyright notice and this permission notice shall be included in all
-   copies or substantial portions of the Software.
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
 
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-   SOFTWARE.
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    THE SOFTWARE.
+    ---------------------------------------------------------
+
 ]]
 
 local util, unpack, table_concat, byte, char, string_rep, sub, gsub, gmatch, string_format, floor, ceil, math_min, math_max, tonumber, type, math_huge =
    util, table.unpack or unpack, table.concat, string.byte, string.char, string.rep, string.sub, string.gsub, string.gmatch, string.format, math.floor, math.ceil, math.min, math.max, tonumber, type, math.huge
+
 
 --------------------------------------------------------------------------------
 -- EXAMINING YOUR SYSTEM
@@ -84,17 +77,17 @@ local AND, OR, XOR, SHL, SHR, ROL, ROR, NOT, NORM, HEX, XOR_BYTE
 --    for "bit" library:    (-2^31)..(2^31-1)
 --    for "bit32" library:        0..(2^32-1)
 
-   AND  = bit.band                -- 2 arguments
-   OR   = bit.bor                 -- 2 arguments
-   XOR  = bit.bxor                -- 2..5 arguments
-   SHL  = bit.lshift              -- second argument is integer 0..31
-   SHR  = bit.rshift              -- second argument is integer 0..31
-   ROL  = bit.rol    -- second argument is integer 0..31
-   ROR  = bit.ror    -- second argument is integer 0..31
-   NOT  = bit.bnot                -- only for LuaJIT
-   NORM = bit.tobit               -- only for LuaJIT
-   HEX  = bit.tohex               -- returns string of 8 lowercase hexadecimal digits
-   XOR_BYTE = XOR               -- XOR of two bytes (0..255)
+   AND  = bit.band         -- 2 arguments
+   OR   = bit.bor          -- 2 arguments
+   XOR  = bit.bxor         -- 2..5 arguments
+   SHL  = bit.lshift       -- second argument is integer 0..31
+   SHR  = bit.rshift       -- second argument is integer 0..31
+   ROL  = bit.rol          -- second argument is integer 0..31
+   ROR  = bit.ror          -- second argument is integer 0..31
+   NOT  = bit.bnot         -- only for LuaJIT
+   NORM = bit.tobit        -- only for LuaJIT
+   HEX  = bit.tohex        -- returns string of 8 lowercase hexadecimal digits
+   XOR_BYTE = XOR          -- XOR of two bytes (0..255)
 
 HEX = HEX
    or

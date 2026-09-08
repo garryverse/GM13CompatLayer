@@ -32,25 +32,27 @@ function string.CardinalToOrdinal( cardinal )
 end
 
 -- Inserts commas for every third digit of a given number.
-function string.Comma( number, str )
+function string.Comma( num, str )
 
-    if ( str ~= nil and not isstring( str ) ) then
-        error( "bad argument #2 to 'string.Comma' (string expected, got " .. type( str ) .. ")", 2 )
-    elseif ( str ~= nil and string.match( str, "%d" ) ~= nil ) then
+    if ( str ~= nil and type(str) ~= "string" ) then
+        error( "bad argument #2 to 'string.Comma' (string expected, got " .. type(str) .. ")", 2 )
+    elseif ( str ~= nil and string.match(str, "%d") ~= nil ) then
         error( "bad argument #2 to 'string.Comma' (non-numerical values expected, got " .. str .. ")", 2 )
     end
 
     local replace = str == nil and "%1,%2" or "%1" .. str .. "%2"
 
-    if ( isnumber( number ) ) then
-        number = string.format( "%f", number )
-        number = string.match( number, "^(.-)%.?0*$" ) -- Remove trailing zeros
+    if ( type(num) ~= "number" ) then
+        num = string.format("%f", num)
+        num = string.match(num, "^(.-)%.?0*$") -- Remove trailing zeros
     end
 
     local index = -1
-    while index ~= 0 do number, index = string.gsub( number, "^(-?%d+)(%d%d%d)", replace ) end
+    while index ~= 0 do
+        num, index = string.gsub( num, "^(-?%d+)(%d%d%d)", replace )
+    end
 
-    return number
+    return num
 
 end
 
@@ -67,18 +69,18 @@ end
 -- Fetches a Color type from a string.
 function string.ToColor( str )
     local r, g, b, a = string.match( str, "(%d+) (%d+) (%d+) (%d+)" )
-    if ( !a ) then r, g, b = string.match( str, "(%d+) (%d+) (%d+)" ) end
-    return Color( tonumber( r ) or 255, tonumber( g ) or 255, tonumber( b ) or 255, tonumber( a ) or 255 )
+    if !a then r, g, b = string.match( str, "(%d+) (%d+) (%d+)" ) end
+    return Color( tonumber(r) or 255, tonumber(g) or 255, tonumber(b) or 255, tonumber(a) or 255 )
 end
 
 -- Note: These use Lua index numbering, not what you'd expect
 -- ie they start from 1, not 0.
 function string.SetChar( s, k, v )
-    return string.sub( s, 0, k - 1 ) .. v .. string.sub( s, k + 1 )
+    return string.sub(s, 0, k - 1) .. v .. string.sub(s, k + 1)
 end
 
 function string.GetChar( s, k )
-    return string.sub( s, k, k )
+    return string.sub(s, k, k)
 end
 
 -- Takes a string and escapes it for insertion in to a JavaScript string
@@ -139,10 +141,10 @@ string.Split = string.split
 --  See string.GetExtensionFromFilename for a function to retrieve the extension instead.
 function string.StripExtension( path )
     for i = #path, 1, -1 do
-        local c = string.sub( path, i, i )
+        local c = string.sub(path, i, i)
 
         if ( c == "/" or c == "\\" ) then return path end
-        if ( c == "." ) then return string.sub( path, 1, i - 1 ) end
+        if ( c == "." ) then return string.sub(path, 1, i - 1) end
     end
 
     return path
@@ -150,33 +152,32 @@ end
 
 -- Returns whether or not the first string starts with the second.
 function string.StartsWith( str, start )
-    return string.sub( str, 1, string.len( start ) ) == start
+    return string.sub( str, 1, string.len(start) ) == start
 end
 string.StartWith = string.StartsWith
 
 -- Returns whether or not the second passed string matches the end of the first.
 function string.EndsWith( str, endStr )
-    return endStr == "" or string.sub( str, -string.len( endStr ) ) == endStr
+    return endStr == "" or string.sub( str, -string.len(endStr) ) == endStr
 end
 
 -- Converts a "string_likeThis" to a more human-friendly "String like This".
 function string.NiceName( name )
-
     name = name:Replace( "_", " " )
 
     -- Try to split text into words, where words would start with single uppercase character
     local newParts = {}
-    for id, str in ipairs( string.Explode( " ", name ) ) do
+    for id, str in ipairs( string.Explode(" ", name) ) do
         local wordStart = 1
 
         for i = 2, str:len() do
-            local c = str[ i ]
+            local c = str[i]
 
             if ( c:upper() == c ) then
                 local toAdd = str:sub( wordStart, i - 1 )
 
                 if ( toAdd:upper() == toAdd ) then continue end
-                table.insert( newParts, toAdd )
+                table.insert(newParts, toAdd)
                 wordStart = i
             end
 
@@ -197,20 +198,18 @@ function string.NiceName( name )
 
     return table.concat( newParts, " " )]]
 
-    local ret = table.concat( newParts, " " )
-    ret = string.upper( string.sub( ret, 1, 1 ) ) .. string.sub( ret, 2 )
+    local ret = table.concat(newParts, " ")
+    ret = string.upper( string.sub(ret, 1, 1) ) .. string.sub(ret, 2)
 
     return ret
-
 end
 
 local function pluralizeString( str, quantity )
-    return str .. ( ( quantity ~= 1 ) and "s" or "" )
+    return str .. ( (quantity ~= 1) and "s" or "" )
 end
 
 -- Formats the supplied number (in seconds) to the highest possible time unit.
 function string.NiceTime( seconds )
-
     if ( seconds == nil ) then return "a few seconds" end
 
     if ( seconds < 60 ) then
@@ -240,5 +239,4 @@ function string.NiceTime( seconds )
 
     local t = math.floor( seconds / ( 60 * 60 * 24 * 365 ) )
     return t .. pluralizeString( " year", t )
-
 end
