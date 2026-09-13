@@ -18,9 +18,9 @@ local netStringPool = CreateConVar(
 module( "net", package.seeall )
 
 net = net or {}
-net.Receivers = net.Receivers or {}
-net.WriteVars = net.WriteVars or {}
-net.ReadVars  = net.ReadVars or {}
+net.Receivers = {}
+net.WriteVars = {}
+net.ReadVars  = {}
 
 local TRANSPORT = "__net"
 local ADD_STRING = "__net_addstring"

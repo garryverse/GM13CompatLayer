@@ -3,12 +3,17 @@
 
 <hr>
 
+## DEVELOPMENT IS ON PAUSE UNTIL V2.0, THE BIG C++ REFACTOR!
+#### ➤ I have hit the limit of what can be done within lua alone. <br> Hold tight. This will be the biggest update yet and will take a while to release!
+
+<hr>
+
 ### ✲ Key Features
 - Extended math, string & table libraries
 - Backported net library implementation
 - Backported file library syntax
 - Basic sound library
-- Many other tiny things between 12<->13 fixed!
+- Many other tiny things between 12↔13 fixed!
 
 ### 🕮 Setup Instructions
 ##### ⮞ DO NOT PUT INSIDE YOUR ADDONS FOLDER! ⮜
@@ -30,7 +35,7 @@
 - A: this needs to load before all addons. when inside `/addons/` it doesn't load at the right time, causing many errors.
 
 ### 🖈 TODO LIST:
-#### (priority high -> low)
+#### (priority high 🠆 low)
 - lua headers
 - make a module base
 - native net lib

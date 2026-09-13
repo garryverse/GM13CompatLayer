@@ -158,7 +158,7 @@ function RegisterMetaTable( name, tbl )
     _R[name] = tbl
 end
 
-_G.engine = _G.engine or {}
+_G.engine = {}
 local games = {}
 local isGamesCached = false
 function _G.engine.GetGames()
@@ -253,7 +253,7 @@ function IsMounted( name )
 end
 
 -- Returns the player's full 64-bit SteamID, also known as CommunityID.
--- https://developer.valvesoftware.com/wiki/SteamID
+--  https://developer.valvesoftware.com/wiki/SteamID
 function PLAYER:SteamID64()
     local steamid = self:SteamID()
 

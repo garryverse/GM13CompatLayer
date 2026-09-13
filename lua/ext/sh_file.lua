@@ -1,17 +1,13 @@
 local file = file
 local type = type
-local pairs = pairs
 local ipairs = ipairs
 local sort   = table.sort
-local upper  = string.upper
-local sub    = string.sub
 local string = string
-local tostring = tostring
-local assert = assert
 local include = include
 local AddCSLuaFile = AddCSLuaFile
 
 -- TODO: add fileio by discord/@cookie_cakes
+-- THIS IS UNFINISHED
 
 -- hold on to the original functions
 local oldAppend     = file.Append
@@ -50,6 +46,11 @@ local SEARCH_PATHS = {
     EXECUTABLE_PATH = { "EXECUTABLE_PATH", true, "bin/" }
 }
 
+
+-------------------------
+-- HELPERS
+-------------------------
+
 -- "Wait a minute... who are you?" - Kazoo Kid
 local function isLuaPath( kind )
     return kind == "LUA"
@@ -71,7 +72,7 @@ local function _resolvePath( searchPath )
         return nil, nil, ""
     end
 
-    local key = upper(searchPath)
+    local key = string.upper(searchPath)
     local resolved = SEARCH_PATHS[key]
 
     if resolved then
@@ -111,29 +112,69 @@ local function translate( name, path )
     return kind, base, _joinPrefix(prefix, name)
 end
 
--- Helpers
-local function _readLua( filepath )
-    local value = oldRead("lua/" .. filepath, true)
+-- Lua file and directory handling
+-- this concept needs to be expanded beyond lua files and made generic
+-- so that other file types can benefit from something like this
+-- but its practically impossible to keep doing this inside lua.
+local _luaRoots
+local function getLuaRoots()
+    if _luaRoots then return _luaRoots end
 
-    if value ~= nil then
-        return value
+    _luaRoots = { "lua/" }
+
+    for _, addon in ipairs( oldFindDir("addons/*", true) ) do
+        local root = "addons/" .. addon .. "/lua/"
+
+        if oldIsDir(root, true) then
+            _luaRoots[#_luaRoots + 1] = root
+        end
     end
 
-    -- Compatibility fallback for old code which happened to use a root relative path.
-    return oldRead(filepath, true)
+    for _, gamemode in ipairs( oldFindDir("gamemodes/*", true) ) do
+        local root = "gamemodes/" .. gamemode .. "/gamemode/"
+
+        if oldIsDir(root, true) then
+            _luaRoots[#_luaRoots + 1] = root
+        end
+    end
+
+    return _luaRoots
 end
 
-local function _findLua( pattern )
-    local files = oldFindInLua(pattern)
+local function _findLua( path, enum )
+    if enum then
+        local files = {}
+        local dirs = {}
 
-    if !files then
-        return {}, {}
+        for _, name in ipairs( oldFindInLua(path) ) do
+            if ( name ~= "." and name ~= ".." ) then
+                if ( string.GetExtensionFromFilename(name) == "lua" ) then
+                    files[#files + 1] = name
+                else dirs[#dirs + 1] = name end
+            end
+        end
+
+        return files, dirs
     end
 
-    -- FindInLua only supplies filenames. It gives no reliable directory
-    -- enumeration API for every Lua search root, so this intentionally doesn't
-    -- manufacture directory entries.
-    return files, {}
+    local fileRoot
+    local dirRoot
+
+    for _, root in ipairs( getLuaRoots() ) do
+        if ( !fileRoot and oldExists(root .. path, true) ) then
+            fileRoot = root
+        end
+
+        if ( !dirRoot and oldIsDir(root .. path, true) ) then
+            dirRoot = root
+        end
+
+        if fileRoot and dirRoot then
+            break
+        end
+    end
+
+    return fileRoot, dirRoot
 end
 
 -- Sorting
@@ -179,21 +220,12 @@ local function _applySorting( files, dirs, pattern, searchPath, sorting )
         return
     end
 
+    local directory = string.GetPathFromFilename(pattern)
+
     if ( sorting == "sizeasc" or sorting == "sizedesc" ) then
         local descending = sorting == "sizedesc"
 
         _sortByNumber(files, function( name )
-            local slash = 0
-
-            for i = #pattern, 1, -1 do
-                if sub(pattern, i, i) == "/" then
-                    slash = i
-                    break
-                end
-            end
-
-            local directory = slash > 0 and sub(pattern, 1, slash) or ""
-
             return file.Size(
                 directory .. name,
                 searchPath
@@ -208,17 +240,6 @@ local function _applySorting( files, dirs, pattern, searchPath, sorting )
         local descending = sorting == "datedesc"
 
         _sortByNumber(files, function( name )
-            local slash = 0
-
-            for i = #pattern, 1, -1 do
-                if sub(pattern, i, i) == "/" then
-                    slash = i
-                    break
-                end
-            end
-
-            local directory = slash > 0 and sub(pattern, 1, slash) or ""
-
             return file.Time(
                 directory .. name,
                 searchPath
@@ -235,25 +256,6 @@ end
 
 
 -- File lib patches
-function file.ExistsInLua( filepath )
-    if !filepath or filepath == "" then
-        return false
-    end
-
-    local name    = string.GetFileFromFilename(filepath)
-    local results = file.FindInLua(filepath)
-
-    if !results then return false end
-
-    for _, found in pairs( results ) do
-        if found == name then
-            return true
-        end
-    end
-
-    return false
-end
-
 function file.Exists( name, path )
     if ( type(path) == "boolean" ) then
         return oldExists(name, path)
@@ -266,7 +268,7 @@ function file.Exists( name, path )
     local kind, base, translated = translate(name, path)
 
     if isLuaPath(kind) then
-        return file.ExistsInLua(name)
+        return _findLua(name) ~= nil
     end
 
     -- models inside vpks or mounted games do not show up when checking garrysmod/models/
@@ -290,7 +292,13 @@ function file.Read( name, path )
     local kind, base, translated = translate(name, path)
 
     if isLuaPath(kind) then
-        return _readLua(name)
+        local root = _findLua(name)
+
+        if !root then
+            return nil
+        end
+
+        return oldRead(root .. name, true)
     end
 
     return oldRead(translated, base)
@@ -308,8 +316,8 @@ function file.IsDir( name, path )
     local kind, base, translated = translate(name, path)
 
     if isLuaPath(kind) then
-        -- FindInLua cannot reliably report that an arbitrary search-path directory exists.
-        return false
+        local _, dir = _findLua(name)
+        return dir ~= nil
     end
 
     return oldIsDir(translated, base)
@@ -327,8 +335,13 @@ function file.Size( name, path )
     local kind, base, translated = translate(name, path)
 
     if isLuaPath(kind) then
-        -- This only covers the physical base lua/ directory.
-        return oldSize("lua/" .. name, true)
+        local root = _findLua(name)
+
+        if !root then
+            return 0
+        end
+
+        return oldSize(root .. name, true)
     end
 
     return oldSize(translated, base)
@@ -346,7 +359,13 @@ function file.Time( name, path )
     local kind, base, translated = translate(name, path)
 
     if isLuaPath(kind) then
-        return oldTime("lua/" .. name, true)
+        local root = _findLua(name)
+
+        if !root then
+            return 0
+        end
+
+        return oldTime(root .. name, true)
     end
 
     return oldTime(translated, base)
@@ -364,7 +383,7 @@ function file.Find( pattern, path, sorting )
     local kind, base, translated = translate(pattern, path)
 
     if isLuaPath(kind) then
-        local files, dirs = _findLua(pattern)
+        local files, dirs = _findLua(pattern, true)
 
         _applySorting(
             files,
@@ -384,20 +403,10 @@ function file.Find( pattern, path, sorting )
     end
 
     local mixed = oldFind(translated, base)
+    local directory = string.GetPathFromFilename(translated)
 
     local files = {}
     local dirs  = {}
-
-    local slash = 0
-
-    for i = #translated, 1, -1 do
-        if sub(translated, i, i) == "/" then
-            slash = i
-            break
-        end
-    end
-
-    local directory = slash > 0 and sub(translated, 1, slash) or ""
 
     for _, name in ipairs( mixed ) do
         if oldIsDir(directory .. name, base) then
@@ -431,21 +440,12 @@ function file.FindDir( pattern, path )
     local kind, base, translated = translate(pattern, path)
 
     if isLuaPath(kind) then
-        return {}
+        local _, dirs = _findLua(pattern, true)
+        return dirs
     end
 
     local mixed = oldFind(translated, base)
-
-    local slash = 0
-
-    for i = #translated, 1, -1 do
-        if sub(translated, i, i) == "/" then
-            slash = i
-            break
-        end
-    end
-
-    local directory = slash > 0 and sub(translated, 1, slash) or ""
+    local directory = string.GetPathFromFilename(translated)
 
     local dirs = {}
 

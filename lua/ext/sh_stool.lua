@@ -83,7 +83,7 @@ include = function( path, ... )
 
     -- stool.lua has just created its TOOL and is now
     -- including one of the actual stool files.
-    if ( _isLoadingTools and type(TOOL) == "table" and string.find( string.lower(tostring(path) ), "^stools/") ) then
+    if ( _isLoadingTools and type(TOOL) == "table" and string.find( string.lower(tostring(path)), "^stools/") ) then
         PatchCurrentTool()
     end
 
