@@ -1,12 +1,14 @@
 ## GMOD 13 COMPATIBILITY LAYER
 ### An experimental Garry's Mod 13 compatibility layer for Garry's Mod 12
 
-<hr>
+--------------
+> [!NOTE]
+> ✲ **Check out the companion project [GM12Updated](https://github.com/garryverse/GM12Updated)!**<br>
+> ✲ **You can get Garry's Mod 12 [here](https://dl.flatgrass.net)!**
 
 #### ➤ Not everything can be done within lua alone. <br> Eventually, portions of this repo may be a C++ module.
 
-<hr>
-
+--------------
 ### ✲ Key Features
 - Extended math, string & table libraries
 - Backported net library implementation
