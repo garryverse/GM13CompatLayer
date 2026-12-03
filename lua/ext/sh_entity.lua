@@ -7,7 +7,7 @@ local ENTITY = FindMetaTable("Entity")
 
 
 if SERVER then
-    -- Sets the creator of this entity.
+    -- Sets the creator of this entity
     function ENTITY:SetCreator( ply )
         if ply == nil then
             ply = NULL
@@ -18,10 +18,72 @@ if SERVER then
         self.m_PlayerCreator = ply
     end
 
-    -- Gets the creator of the SENT.
+    -- Gets the creator of the SENT
     function ENTITY:GetCreator()
         return self.m_PlayerCreator or NULL
     end
+end
+
+
+-- https://wiki.facepunch.com/gmod/Entity_Callbacks
+-- clever trick to not need to use table.HasValue.
+local CALLBACKS = table.Flip({
+    "OnAngleChange",
+    "BuildBonePositions",
+    "PhysicsCollide",
+    "BuildFlexWeights"
+})
+
+local CURR_CALLBACK_ID = 0
+
+-- Add a callback function to a specific event.
+function ENTITY:AddCallback( name, func )
+    if !CALLBACKS[name] then
+        return ErrorNoHalt( "Entity:AddCallback - invalid callback '" .. tostring(name) .. "'\n" )
+    end
+
+    -- Runs only the passed entity's callbacks.
+    -- Re-adding under the same identifier just replaces the previous one.
+    hook.Add( name, "EntityCallback__" .. name, function( ent, ... )
+        if !IsValid(ent) then return end
+
+        local data = ent:GetTable()._Callbacks
+        local funcs = data and data[name]
+        if !funcs then return end
+
+        for _, func in pairs( funcs ) do
+            local callback = func( ent, ... )
+            if callback ~= nil then return callback end -- BuildFlexWeights returns edited data
+        end
+    end )
+
+    CURR_CALLBACK_ID = CURR_CALLBACK_ID + 1
+
+    self._Callbacks = self._Callbacks or {}
+    local callbacks = self._Callbacks
+
+    callbacks[name] = callbacks[name] or {}
+    callbacks[name][CURR_CALLBACK_ID] = func
+
+    return CURR_CALLBACK_ID  -- The callback ID that was just added, which can later be used in Entity:RemoveCallback.
+end
+
+-- Removes a callback previously added with Entity:AddCallback.
+function ENTITY:RemoveCallback( name, id )
+    local data = self:GetTable()._Callbacks
+    if ( data and data[name] ) then data[name][id] = nil end
+end
+
+-- Returns the specified hook callbacks for this entity added with Entity:AddCallback.
+-- TODO: test gmod 13 to figure out if the API for this returns the live table or a copy
+function ENTITY:GetCallbacks( name )
+    local data = self:GetTable()._Callbacks
+    if ( data == nil or {} ) then
+        return error( "bad argument #1 to 'GetCallbacks' (Table expected, got " .. type(name) .. ")", 2 )
+    end
+
+    return table.Copy( data and data[name] )
+    -- return ( self:GetTable()._Callbacks )[name] or {}  -- live version rather than a copy. unknown if this is how the actual API handles it
 end
 
 -- Returns the center of the entity according to its collision model.
@@ -29,12 +91,17 @@ function ENTITY:WorldSpaceCenter()
     local mins = self:OBBMins()
     local maxs = self:OBBMaxs()
 
-    local center = ( mins + maxs ) * 0.5
+    local center = (mins + maxs) * 0.5
 
     return self:LocalToWorld(center)
 end
 
--- Sets the SpawnFlags to set of an Entity
+-- An interface for accessing internal key values on entities.
+function ENTITY:GetInternalVariable( var )
+    return self:GetSaveTable()[var]
+end
+
+-- Sets the SpawnFlags to set of an Entity.
 function ENTITY:SetSpawnFlags( flags )
     self:SetKeyValue( "spawnflags", flags )
 end
@@ -115,7 +182,7 @@ end
 function ENTITY:GetChildren()
     local children = {}
 
-    for _, ent in pairs(ents.GetAll()) do
+    for _, ent in pairs( ents.GetAll() ) do
         if IsValid(ent) and ent ~= self and ent:GetParent() == self then
             children[#children + 1] = ent
         end
@@ -124,6 +191,8 @@ function ENTITY:GetChildren()
     return children
 end
 
+-- implementing these would be a decent sized milestone!
+-- it would make PAC3 usable.
 function ENTITY:ManipulateBoneScale( ... )
 -- Stub
 end
@@ -144,50 +213,50 @@ function ENTITY:GetManipulateBoneAngles( ... )
 end
 
 function ENTITY:IsNextBot()
-    return false
+    return false  -- Stub
 end
 
 
 -- gotta catch em all!
 --  not all of https://wiki.facepunch.com/gmod/Enums/FL is implemented!
-rawset(_G, "FL_ONGROUND",              1)
-rawset(_G, "FL_DUCKING",               2)
-rawset(_G, "FL_ANIMDUCKING",           4)
-rawset(_G, "FL_WATERJUMP",             8)
-rawset(_G, "FL_ONTRAIN",               16)
-rawset(_G, "FL_INRAIN",                32)
-rawset(_G, "FL_FROZEN",                64)
-rawset(_G, "FL_ATCONTROLS",            128)
-rawset(_G, "FL_CLIENT",                256)
-rawset(_G, "FL_FAKECLIENT",            512)
-rawset(_G, "FL_INWATER",               1024)
-rawset(_G, "FL_FLY",                   2048)
-rawset(_G, "FL_SWIM",                  4096)
-rawset(_G, "FL_CONVEYOR",              8192)
-rawset(_G, "FL_NPC",                   16384)
-rawset(_G, "FL_GODMODE",               32768)
-rawset(_G, "FL_NOTARGET",              65536)
-rawset(_G, "FL_AIMTARGET",             131072)
-rawset(_G, "FL_PARTIALGROUND",         262144)
-rawset(_G, "FL_STATICPROP",            524288)
-rawset(_G, "FL_GRAPHED",               1048576)
-rawset(_G, "FL_GRENADE",               2097152)
-rawset(_G, "FL_STEPMOVEMENT",          4194304)
-rawset(_G, "FL_DONTTOUCH",             8388608)
-rawset(_G, "FL_BASEVELOCITY",          16777216)
-rawset(_G, "FL_WORLDBRUSH",            33554432)
-rawset(_G, "FL_OBJECT",                67108864)
-rawset(_G, "FL_KILLME",                134217728)
-rawset(_G, "FL_ONFIRE",                268435456)
-rawset(_G, "FL_DISSOLVING",            536870912)
-rawset(_G, "FL_TRANSRAGDOLL",          1073741824)
+rawset(_G, "FL_ONGROUND",               1)
+rawset(_G, "FL_DUCKING",                2)
+rawset(_G, "FL_ANIMDUCKING",            4)
+rawset(_G, "FL_WATERJUMP",              8)
+rawset(_G, "FL_ONTRAIN",                16)
+rawset(_G, "FL_INRAIN",                 32)
+rawset(_G, "FL_FROZEN",                 64)
+rawset(_G, "FL_ATCONTROLS",             128)
+rawset(_G, "FL_CLIENT",                 256)
+rawset(_G, "FL_FAKECLIENT",             512)
+rawset(_G, "FL_INWATER",                1024)
+rawset(_G, "FL_FLY",                    2048)
+rawset(_G, "FL_SWIM",                   4096)
+rawset(_G, "FL_CONVEYOR",               8192)
+rawset(_G, "FL_NPC",                    16384)
+rawset(_G, "FL_GODMODE",                32768)
+rawset(_G, "FL_NOTARGET",               65536)
+rawset(_G, "FL_AIMTARGET",              131072)
+rawset(_G, "FL_PARTIALGROUND",          262144)
+rawset(_G, "FL_STATICPROP",             524288)
+rawset(_G, "FL_GRAPHED",                1048576)
+rawset(_G, "FL_GRENADE",                2097152)
+rawset(_G, "FL_STEPMOVEMENT",           4194304)
+rawset(_G, "FL_DONTTOUCH",              8388608)
+rawset(_G, "FL_BASEVELOCITY",           16777216)
+rawset(_G, "FL_WORLDBRUSH",             33554432)
+rawset(_G, "FL_OBJECT",                 67108864)
+rawset(_G, "FL_KILLME",                 134217728)
+rawset(_G, "FL_ONFIRE",                 268435456)
+rawset(_G, "FL_DISSOLVING",             536870912)
+rawset(_G, "FL_TRANSRAGDOLL",           1073741824)
 rawset(_G, "FL_UNBLOCKABLE_BY_PLAYER", -2147483648)
 
 
 local FL_Shadow = {}  -- "If the world chooses to become my enemy, I will fight like I always have!" - Shadow the Hedgehog
 local FL_Hooks = {}  -- Hook registrations owned by each entity.
 
-local _nextHookID = 0
+local CURR_HOOK_ID = 0
 
 -- Basic flag helpers
 local function GetShadowFlags( ent )
@@ -345,13 +414,13 @@ local function GetEffectiveFlags( ent )
 end
 
 local function AllocateHookID( ent, flag, index )
-    _nextHookID = _nextHookID + 1
+    CURR_HOOK_ID = CURR_HOOK_ID + 1
 
     return string.format(
         "GMOD_FL_%d_%d_%d",
         flag,
         index or 0,
-        _nextHookID
+        CURR_HOOK_ID
     )
 end
 
@@ -454,11 +523,14 @@ function ENTITY:AddFlags( flags )
         -- Perform a real operation if one exists.
         if semantic.add then
             handled = semantic.add(self) == true
+        elseif semantic.hooks then
+            -- Hook-only mapping: there is no primitive to call, so the flag counts as handled with hooks used.
+            handled = true
         end
 
         if handled then
             -- Keep the semantic state as well.
-            -- This is important because GetFlags() must report that the flag was actually added.
+            -- This is important because Entity:GetFlags() must report that the flag was actually added.
             shadow = bit.bor(shadow, flag)
 
             -- Install any event hooks belonging to this mapping.
@@ -469,8 +541,8 @@ function ENTITY:AddFlags( flags )
         end
     end
 
-    -- Anything left has no primitive implementation.
-    -- Store it as compatibility state.
+    -- Anything left has no primitive implementation
+    -- Store it as compatibility state
     if flags ~= 0 then
         shadow = bit.bor(shadow, flags)
     end
@@ -761,13 +833,13 @@ function ENTITY:InstallDataTable()
         t.element = element
 
         ent["Set" .. name] = function( selfent, value )
-            local old = t.GetFunc( selfent, index )
+            local old = t.GetFunc(selfent, index)
             old[element] = value
-            t.SetFunc( selfent, index, old )
+            t.SetFunc(selfent, index, old)
         end
 
         ent["Get" .. name] = function( selfent )
-            return t.GetFunc( selfent, index )[element]
+            return t.GetFunc(selfent, index)[element]
         end
 
         if !other_data then return end
@@ -786,7 +858,7 @@ function ENTITY:InstallDataTable()
         local k = keytable[key]
         if !k then return end
 
-        local v = util.StringToType( value, k.Type )
+        local v = util.StringToType(value, k.Type)
         if v == nil then return end
 
         k.Set(ent, v)
@@ -804,7 +876,7 @@ function ENTITY:InstallDataTable()
         local k = keytable[name]
         if !k or !k.Edit then return end
 
-        local v = util.StringToType( data, k.Type )
+        local v = util.StringToType(data, k.Type)
         if v == nil then return end
 
         -- Special case for colors. FGD (maps) use color255 format, while colors in this system use unit vectors.
@@ -1007,16 +1079,16 @@ local vehicle = FindMetaTable("Vehicle")
 -- they might eventually be moved into the engine - so manually
 -- editing the DT values will stop working.
 --
-function vehicle:SetVehicleClass( s )
-    self:SetDTString(3, s)
+function vehicle:SetVehicleClass( str )
+    self:SetDTString(3, str)
 end
 
 function vehicle:GetVehicleClass()
     return self:GetDTString(3)
 end
 
-function vehicle:SetThirdPersonMode( b )
-    self:SetDTBool(3, b)
+function vehicle:SetThirdPersonMode( bool )
+    self:SetDTBool(3, bool)
 end
 
 function vehicle:GetThirdPersonMode()
@@ -1095,8 +1167,8 @@ function scripted_ents.Get( name, retval )
     return oldSENTGet(name, retval)
 end
 
-function scripted_ents.Alias( From, To )
-    Aliases[From] = To
+function scripted_ents.Alias( from, to )
+    Aliases[from] = to
 end
 
 function scripted_ents.GetMember( entity_name, membername )

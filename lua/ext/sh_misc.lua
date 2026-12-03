@@ -1,6 +1,5 @@
 local PLAYER = FindMetaTable("Player")
 local SWEP = FindMetaTable("Weapon")
-local CVAR = FindMetaTable("ConVar")
 local ANGLE = FindMetaTable("Angle")
 local VECTOR = FindMetaTable("Vector")
 
@@ -12,13 +11,26 @@ _G.IsPlayerSpeaking = function( ply )
     return ply:IsSpeaking()
 end
 PLAYER.SetAllowWeaponsInVehicle = function( bool )
-    return false
+    return false  -- Stub
 end
 PLAYER.GetViewPunchAngles = PLAYER.GetPunchAngle
 PLAYER.SetViewPunchAngles = player.ViewPunch
 PLAYER.GetAimVector = PLAYER.GetCursorAimVector
 SWEP.SetHoldType = SWEP.SetWeaponHoldType
 _G.Mesh = NewMesh
+
+function _G.MsgC( color, text )
+    if CLIENT and chat.AddText then
+        chat.AddText(color, tostring(text))
+    end
+
+    if SERVER then Msg(text) end
+end
+
+-- Convenience function to format a language string
+function language.FormatPhrase( phrase, ... )
+    return language.GetPhrase(phrase):format( ... )
+end
 
 -- Returns true if the index with the specified name exists.
 function sql.IndexExists( name )
@@ -52,53 +64,13 @@ hook.Add( "PostGamemodeLoaded", "define_gmfuncs", function( ply )
             ply:GetFlexIDByName( "right_mouth_drop" )
         }
 
-        local weight = ply:IsSpeaking() && math.Clamp( ply:VoiceVolume() * 2, 0, 2 ) || 0
+        local weight = ply:IsSpeaking() and math.Clamp( ply:VoiceVolume() * 2, 0, 2 ) or 0
 
         for k, v in ipairs( flexes ) do
-            ply:SetFlexWeight( v, weight )
+            ply:SetFlexWeight(v, weight)
         end
     end
 end )
-
-
--- Setter functions for the console variables
---  NOTE: these appear to lag behind and cause a situation where getting the value is unsynced from the set value
---  nothing I can really do about that since these aren't coded on an engine level. I suggest wrapping them inside a timer
---  whenever you need to use any of these.
--- NOTE: These can only be ran on ConVars created from within Lua.
-
--- Sets a ConVar's value to 1 or 0 based on the input boolean.
-function CVAR:SetBool( value )
-    RunConsoleCommand( self:GetName(), value and "1" or "0" )
-end
-
--- Sets a ConVar's value to the input number.
-function CVAR:SetFloat( value )
-    RunConsoleCommand( self:GetName(), tostring(value) )
-end
-
--- Sets a ConVar's value to the input number after converting it to an integer.
-function CVAR:SetInt( value )
-    value = tonumber(value)
-
-    if value < 0 then
-        value = math.ceil(value)
-    else
-        value = math.floor(value)
-    end
-
-    RunConsoleCommand( self:GetName(), tostring(value) )
-end
-
---- Sets a ConVar's value to the input string.
-function CVAR:SetString( value )
-    RunConsoleCommand( self:GetName(), tostring(value) )
-end
-
---- Reverts ConVar to its default value
-function CVAR:Revert()
-    RunConsoleCommand( self:GetName(), self:GetDefault() )
-end
 
 function game.AddParticles( path )
 -- Stub
@@ -168,7 +140,7 @@ local EnemyNames = {
 }
 
 -- Returns if the given NPC class name is an enemy.
-function IsEnemyEntityName( victimtype )
+function _G.IsEnemyEntityName( victimtype )
     return EnemyNames[victimtype] or false
 end
 
@@ -184,6 +156,6 @@ local FriendlyNames = {
 }
 
 -- Returns if the given NPC class name is a friend.
-function IsFriendEntityName( victimtype )
+function _G.IsFriendEntityName( victimtype )
     return FriendlyNames[victimtype] or false
 end

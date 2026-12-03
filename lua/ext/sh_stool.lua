@@ -7,7 +7,6 @@ local _HasBeenPatched = false
 
 local function PatchCurrentTool()
     if ( type(TOOL) ~= "table" ) then return end
-
     local ToolObj = debug.getmetatable(TOOL)
     if ( type(ToolObj) ~= "table" ) then return end
 
