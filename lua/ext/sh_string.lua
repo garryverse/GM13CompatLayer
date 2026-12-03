@@ -111,10 +111,7 @@ function string.JavascriptSafe( str )
     return str
 end
 
---[[---------------------------------------------------------
-    Name: string.PatternSafe( string )
-    Desc: Takes a string and escapes it for insertion in to a Lua pattern
------------------------------------------------------------]]
+-- Takes a string and escapes it for insertion in to a Lua pattern.
 local pattern_escape_replacements = {
     ["("] = "%(",
     [")"] = "%)",
