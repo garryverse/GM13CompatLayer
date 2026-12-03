@@ -3,8 +3,7 @@
 
 <hr>
 
-## DEVELOPMENT IS ON PAUSE UNTIL V2.0, THE BIG C++ REFACTOR!
-#### ➤ I have hit the limit of what can be done within lua alone. <br> Hold tight. This will be the biggest update yet and will take a while to release!
+#### ➤ Not everything can be done within lua alone. <br> Eventually, portions of this repo may be a C++ module.
 
 <hr>
 
