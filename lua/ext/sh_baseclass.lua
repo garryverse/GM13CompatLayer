@@ -1,27 +1,30 @@
---
--- The baseclass module uses upvalues to give the impression of inheritance.
---
--- At the top of your class file add:
---
---   local BaseClass = DEFINE_BASECLASS( "base_class_name" )
---
--- ( In GMod 13, DEFINE_BASECLASS is a preprocessor keyword replaced with
---   "local BaseClass = baseclass.Get" before the Lua parser sees the file.
---   In GMod 12 there is no preprocessor, so store the return value yourself. )
---
--- Baseclasses are added using baseclass.Set - this is done automatically
--- in gmod 13 but not yet properly implemented here.
--- TODO: fix this bullshit
---
--- How order-independence works:
---   Get always returns the SAME placeholder table for a given name, creating
---   it empty if needed. Set later merges the real class data into that
---   placeholder in-place. Because BaseClass in the child file is a reference
---   to the placeholder, the merge is visible through it automatically,
---   regardless of which file loaded first.
---
--- The only caveat is that classnames must be unique.
---
+--[[
+    The baseclass module uses upvalues to give the impression of inheritance.
+
+    At the top of your class file add:
+
+      local BaseClass = DEFINE_BASECLASS( "base_class_name" )
+
+    ( In GMod 13, DEFINE_BASECLASS is a preprocessor keyword replaced with
+    "local BaseClass = baseclass.Get" before the Lua parser sees the file.
+    In GMod 12 there is no preprocessor, so store the return value yourself. )
+
+    Baseclasses are added using baseclass.Set - this is done automatically for:
+
+        > widgets
+        > panels
+        > drive modes
+        > entities
+        > weapons
+    in gmod 13 but not yet properly implemented here.
+
+    Classes don't have to be created in any particular order. The system is 
+    designed to work with whatever order the classes are defined.
+
+    The only caveat is that classnames must be unique. 
+    eg Creating a panel and widget with the same name will cause problems.
+]]
+
 
 module( "baseclass", package.seeall )
 
