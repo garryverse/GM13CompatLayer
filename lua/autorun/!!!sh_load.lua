@@ -74,6 +74,7 @@ local function LoadModules()
         "sh_typecheck.lua",
         "sh_stool.lua",
         "sh_net.lua",
+        "sh_table.lua",
         "sh_entity.lua",
         "sh_misc.lua"
     } )

@@ -28,8 +28,10 @@ function _G.MsgC( color, text )
 end
 
 -- Convenience function to format a language string
-function language.FormatPhrase( phrase, ... )
-    return language.GetPhrase(phrase):format( ... )
+if CLIENT then
+    function language.FormatPhrase( phrase, ... )
+        return language.GetPhrase(phrase):format( ... )
+    end
 end
 
 -- Returns true if the index with the specified name exists.
